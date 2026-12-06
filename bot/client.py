@@ -82,7 +82,7 @@ class Client(discord.Client):
         is_mentioned = self.user in message.mentions
 
         if matches_conversation(message.channel.id, message, is_mentioned):
-            reply = await get_conversation_response(get_history_text(message.channel.id))
+            reply = await get_conversation_response(get_history_text(message.channel.id), username)
             if reply:
                 sent = await message.channel.send(reply[:2000])
                 record_message(message.channel.id, self.user.name, reply)

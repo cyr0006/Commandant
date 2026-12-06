@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 HISTORY_SIZE = 8
 CHIME_CHANCE = 0.1
 COOLDOWN_SECONDS = 10 * 60
-AUTO_CHIME_CAP = 4
+AUTO_CHIME_CAP = 10
 
 _history = defaultdict(lambda: deque(maxlen=HISTORY_SIZE))
 _last_chime = {}

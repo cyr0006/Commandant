@@ -27,7 +27,7 @@ Powered by Groq's chat completions API. Two ways it talks:
 - **Unprompted** — it keeps a rolling buffer of the last 8 messages per channel and occasionally comments on its own, based on a random chance + cooldown (and it won't chime in unprompted more than a few times in a row without someone actually engaging with it). Reply to one of its messages, or `@mention` it, to keep chatting — that back-and-forth is uncapped.
 
 Tunables:
-- `persona/groq_client.py` — `SYSTEM_PROMPT` defines the persona's personality/voice.
+- `persona/groq_client.py` — `SYSTEM_PROMPT` defines the persona's personality/voice; `MODEL`, `TEMPERATURE`, `TOP_P` control which model answers and how creative/random it is.
 - `bot/chatter.py` — `HISTORY_SIZE`, `CHIME_CHANCE`, `COOLDOWN_SECONDS`, `AUTO_CHIME_CAP` control how often and how readily it chimes in on its own.
  
 ## Setup
