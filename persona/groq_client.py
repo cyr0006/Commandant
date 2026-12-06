@@ -6,9 +6,10 @@ load_dotenv()
 
 _client = AsyncGroq(api_key=os.environ.get("GROQ_API_KEY"))
 
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 TEMPERATURE = 1.0
 TOP_P = 0.95
+EXTRACTION_TEMPERATURE = 0.3
 
 SYSTEM_PROMPT = (
     "You're a member of a friend group's Discord chat, not an assistant. The group is guys "
@@ -52,6 +53,22 @@ async def get_ai_response(prompt: str) -> str:
     return chat_completion.choices[0].message.content
 
 
+def _format_known_facts(known_facts: dict[str, list[str]] | None) -> str:
+    if not known_facts:
+        return ""
+    lines = [
+        f"- {name}: {'; '.join(facts)}"
+        for name, facts in known_facts.items()
+        if facts
+    ]
+    if not lines:
+        return ""
+    return (
+        "\n\nThings you remember about people in this chat (bring these up only if actually "
+        "relevant to what's being said, don't force it in):\n" + "\n".join(lines)
+    )
+
+
 CHIME_IN_INSTRUCTIONS = (
     "You're passively watching this group chat and occasionally jump in unprompted, like a "
     "mate who's been half-reading the conversation. You were just shown the last few messages, "
@@ -65,10 +82,15 @@ CHIME_IN_INSTRUCTIONS = (
 )
 
 
-async def get_chime_in_response(history: str) -> str | None:
+async def get_chime_in_response(
+    history: str, known_facts: dict[str, list[str]] | None = None
+) -> str | None:
     chat_completion = await _client.chat.completions.create(
         messages=[
-            {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + CHIME_IN_INSTRUCTIONS},
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT + "\n\n" + CHIME_IN_INSTRUCTIONS + _format_known_facts(known_facts),
+            },
             {"role": "user", "content": f"Recent chat:\n{history}"},
         ],
         model=MODEL,
@@ -94,12 +116,17 @@ def _conversation_instructions(current_speaker: str) -> str:
     )
 
 
-async def get_conversation_response(history: str, current_speaker: str) -> str:
+async def get_conversation_response(
+    history: str, current_speaker: str, known_facts: dict[str, list[str]] | None = None
+) -> str:
     chat_completion = await _client.chat.completions.create(
         messages=[
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT + "\n\n" + _conversation_instructions(current_speaker),
+                "content": SYSTEM_PROMPT
+                + "\n\n"
+                + _conversation_instructions(current_speaker)
+                + _format_known_facts(known_facts),
             },
             {"role": "user", "content": f"Recent chat:\n{history}"},
         ],
@@ -108,3 +135,33 @@ async def get_conversation_response(history: str, current_speaker: str) -> str:
         top_p=TOP_P,
     )
     return chat_completion.choices[0].message.content
+
+
+FACT_EXTRACTION_INSTRUCTIONS = (
+    "You silently monitor a group chat for durable, memorable facts people mention about "
+    "themselves - things worth remembering weeks or months later: trips, job offers/changes, "
+    "moving somewhere, relationships starting or ending, major life events. Ignore small talk, "
+    "jokes, goal-tracking messages, opinions, and anything trivial or already obvious.\n"
+    "You'll be shown one message from {username}. If it contains a fact like that about "
+    "{username} specifically, reply with ONLY that fact as one short third-person sentence "
+    "(e.g. 'just got back from a trip to europe' or 'got a job offer from a startup'). "
+    "If there's nothing worth remembering, reply with exactly: NONE"
+)
+
+
+async def extract_fact(username: str, content: str) -> str | None:
+    chat_completion = await _client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": FACT_EXTRACTION_INSTRUCTIONS.format(username=username),
+            },
+            {"role": "user", "content": content},
+        ],
+        model=MODEL,
+        temperature=EXTRACTION_TEMPERATURE,
+    )
+    text = chat_completion.choices[0].message.content.strip()
+    if not text or text.upper() == "NONE":
+        return None
+    return text

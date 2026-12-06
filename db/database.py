@@ -122,6 +122,56 @@ def performance_all_time() -> dict:
         """).fetchall()
     return {r["username"]: (r["complete_count"], r["total"]) for r in rows}
 
+# ── User Facts ────────────────────────────────────────────────────
+
+def add_user_fact(user_id: str, username: str, fact: str):
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO user_facts (user_id, username, fact) VALUES (?, ?, ?)",
+            (user_id, username, fact),
+        )
+
+def get_user_facts(user_id: str) -> list[dict]:
+    """Returns [{id, fact, created_at}] for a user, newest first"""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, fact, created_at FROM user_facts WHERE user_id = ? ORDER BY created_at DESC",
+            (user_id,)
+        ).fetchall()
+    return [{"id": r["id"], "fact": r["fact"], "created_at": r["created_at"]} for r in rows]
+
+def get_facts_for_usernames(usernames: list[str]) -> dict[str, list[str]]:
+    """Returns {username: [facts]} for any of the given usernames that have stored facts"""
+    usernames = list(usernames)
+    if not usernames:
+        return {}
+    placeholders = ",".join("?" * len(usernames))
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT username, fact FROM user_facts WHERE username IN ({placeholders}) "
+            f"ORDER BY created_at DESC",
+            usernames,
+        ).fetchall()
+    result: dict[str, list[str]] = {}
+    for r in rows:
+        result.setdefault(r["username"], []).append(r["fact"])
+    return result
+
+def delete_user_facts_matching(user_id: str, snippet: str) -> int:
+    """Deletes facts for user_id whose text contains snippet (case-insensitive). Returns count deleted."""
+    with get_conn() as conn:
+        cur = conn.execute(
+            "DELETE FROM user_facts WHERE user_id = ? AND fact LIKE ?",
+            (user_id, f"%{snippet}%")
+        )
+        return cur.rowcount
+
+def delete_all_user_facts(user_id: str) -> int:
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM user_facts WHERE user_id = ?", (user_id,))
+        return cur.rowcount
+
+
 def check_weekly_missed_goals(user_id: str, max_misses: int = 2):
     """Returns (over_limit: bool, miss_count: int) for current week"""
     with get_conn() as conn:

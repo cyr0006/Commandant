@@ -23,6 +23,10 @@ def get_history_text(channel_id):
     return "\n".join(_history[channel_id])
 
 
+def get_history_usernames(channel_id):
+    return {line.split(": ", 1)[0] for line in _history[channel_id]}
+
+
 def should_chime_in(channel_id):
     if len(_history[channel_id]) < HISTORY_SIZE:
         return False

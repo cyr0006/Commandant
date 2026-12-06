@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from db.database import (
@@ -6,6 +7,9 @@ from db.database import (
     performance_this_week,
     performance_all_time,
     check_weekly_missed_goals,
+    get_user_facts,
+    delete_user_facts_matching,
+    delete_all_user_facts,
 )
 from bot.utils import get_melbourne_now
 from persona.groq_client import get_ai_response
@@ -103,6 +107,8 @@ async def cmd_help(message):
         "• `!monthly` — rolling 30 day leaderboard\n"
         "• `!alltime` — all-time leaderboard\n"
         "• `!ai <message>` — chat with the AI\n"
+        "• `!profile [@user]` — see what the bot remembers about someone (defaults to you)\n"
+        "• `!forget @user <snippet>` / `!forget @user all` — remove a remembered fact\n"
         "• `!help` — show this message\n"
     )
     await message.channel.send(help_message)
@@ -117,3 +123,31 @@ async def cmd_ai(message, prompt):
     except Exception as e:
         print(f"Groq API error: {e}")
         await message.channel.send("⚠️ Couldn't reach the AI right now, try again in a bit.")
+
+async def cmd_profile(message):
+    target = message.mentions[0] if message.mentions else message.author
+    facts = get_user_facts(str(target.id))
+    if not facts:
+        await message.channel.send(f"nothing on record for {target.name}.")
+        return
+    lines = [f"- {f['fact']}" for f in facts]
+    await message.channel.send(f"📓 what i've got on {target.name}:\n" + "\n".join(lines))
+
+async def cmd_forget(message):
+    if not message.mentions:
+        await message.channel.send("Usage: `!forget @user <snippet>` or `!forget @user all`")
+        return
+    target = message.mentions[0]
+    text = re.sub(r"<@!?\d+>", "", message.content)
+    text = re.sub(r"(?i)^\s*!forget\s*", "", text).strip()
+    if not text:
+        await message.channel.send("Usage: `!forget @user <snippet>` or `!forget @user all`")
+        return
+    if text.lower() == "all":
+        count = delete_all_user_facts(str(target.id))
+    else:
+        count = delete_user_facts_matching(str(target.id), text)
+    if count:
+        await message.channel.send(f"🗑️ removed {count} fact(s) about {target.name}.")
+    else:
+        await message.channel.send(f"couldn't find a matching fact about {target.name}.")

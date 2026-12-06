@@ -19,12 +19,16 @@ A Discord bot for tracking daily goal completion across a discord server.
 | `!monthly` | anywhere | Rolling 30-day leaderboard |
 | `!alltime` | anywhere | All-time leaderboard |
 | `!ai <message>` | anywhere | Chat with the AI persona |
+| `!profile [@user]` | anywhere (not #evidence) | See what the bot remembers about someone (defaults to you) |
+| `!forget @user <snippet>` / `!forget @user all` | anywhere (not #evidence) | Remove a remembered fact |
 | `!help` | anywhere | Show commands |
 
 ## AI Persona
 Powered by Groq's chat completions API. Two ways it talks:
 - **Direct** — `!ai <message>` always gets a response.
 - **Unprompted** — it keeps a rolling buffer of the last 8 messages per channel and occasionally comments on its own, based on a random chance + cooldown (and it won't chime in unprompted more than a few times in a row without someone actually engaging with it). Reply to one of its messages, or `@mention` it, to keep chatting — that back-and-forth is uncapped.
+
+It also quietly remembers things: outside of #evidence, each message gets a cheap background pass checking for a durable fact worth keeping (a trip, a job change, a big life event) which gets stored per-user and folded into later replies when relevant. Use `!profile` / `!forget` to see or correct what's stored.
 
 Tunables:
 - `persona/groq_client.py` — `SYSTEM_PROMPT` defines the persona's personality/voice; `MODEL`, `TEMPERATURE`, `TOP_P` control which model answers and how creative/random it is.
