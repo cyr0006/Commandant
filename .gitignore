@@ -7,3 +7,7 @@ db/commandant.db
 # sqlite tools
 sqlite3.exe
 /sqlite-tools-win
+
+# python bytecode cache
+__pycache__/
+*.pyc
