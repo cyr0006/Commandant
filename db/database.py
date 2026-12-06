@@ -97,6 +97,25 @@ def performance_this_week() -> dict:
             GROUP BY user_id, username
         """, (str(monday), str(today))).fetchall()
     return {r["username"]: (r["complete_count"], r["total"]) for r in rows}
+
+def get_weekly_summaries_for_usernames(usernames, max_misses: int = 2) -> dict[str, str]:
+    """Returns {username: short summary of this week's goal performance} for the given usernames"""
+    usernames = set(usernames)
+    if not usernames:
+        return {}
+    result = {}
+    for username, (complete, total) in performance_this_week().items():
+        if username not in usernames or total == 0:
+            continue
+        missed = total - complete
+        if complete == total:
+            result[username] = f"{complete}/{total} goals complete this week, perfect so far"
+        elif missed > max_misses:
+            result[username] = f"{complete}/{total} goals complete this week, missed {missed} - over the limit"
+        else:
+            result[username] = f"{complete}/{total} goals complete this week"
+    return result
+
 def performance_last_n_days(n: int) -> dict:
     """Returns {username: complete_count} for the last n days (rolling)"""
     with get_conn() as conn:

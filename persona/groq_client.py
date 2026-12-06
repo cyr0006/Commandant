@@ -40,10 +40,10 @@ SYSTEM_PROMPT = (
 )
 
 
-async def get_ai_response(prompt: str) -> str:
+async def get_ai_response(prompt: str, goal_summaries: dict[str, str] | None = None) -> str:
     chat_completion = await _client.chat.completions.create(
         messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": SYSTEM_PROMPT + _format_context(None, goal_summaries)},
             {"role": "user", "content": prompt},
         ],
         model=MODEL,
@@ -53,19 +53,27 @@ async def get_ai_response(prompt: str) -> str:
     return chat_completion.choices[0].message.content
 
 
-def _format_known_facts(known_facts: dict[str, list[str]] | None) -> str:
-    if not known_facts:
+def _format_context(
+    known_facts: dict[str, list[str]] | None, goal_summaries: dict[str, str] | None
+) -> str:
+    names = set(known_facts or {}) | set(goal_summaries or {})
+    if not names:
         return ""
-    lines = [
-        f"- {name}: {'; '.join(facts)}"
-        for name, facts in known_facts.items()
-        if facts
-    ]
+    lines = []
+    for name in sorted(names):
+        parts = []
+        if goal_summaries and goal_summaries.get(name):
+            parts.append(goal_summaries[name])
+        if known_facts and known_facts.get(name):
+            parts.append("; ".join(known_facts[name]))
+        if parts:
+            lines.append(f"- {name}: {' | '.join(parts)}")
     if not lines:
         return ""
     return (
-        "\n\nThings you remember about people in this chat (bring these up only if actually "
-        "relevant to what's being said, don't force it in):\n" + "\n".join(lines)
+        "\n\nContext on people in this chat - their goal-tracking streak and things you "
+        "remember about them (bring these up only if actually relevant to what's being said, "
+        "don't force it in):\n" + "\n".join(lines)
     )
 
 
@@ -83,13 +91,18 @@ CHIME_IN_INSTRUCTIONS = (
 
 
 async def get_chime_in_response(
-    history: str, known_facts: dict[str, list[str]] | None = None
+    history: str,
+    known_facts: dict[str, list[str]] | None = None,
+    goal_summaries: dict[str, str] | None = None,
 ) -> str | None:
     chat_completion = await _client.chat.completions.create(
         messages=[
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT + "\n\n" + CHIME_IN_INSTRUCTIONS + _format_known_facts(known_facts),
+                "content": SYSTEM_PROMPT
+                + "\n\n"
+                + CHIME_IN_INSTRUCTIONS
+                + _format_context(known_facts, goal_summaries),
             },
             {"role": "user", "content": f"Recent chat:\n{history}"},
         ],
@@ -117,7 +130,10 @@ def _conversation_instructions(current_speaker: str) -> str:
 
 
 async def get_conversation_response(
-    history: str, current_speaker: str, known_facts: dict[str, list[str]] | None = None
+    history: str,
+    current_speaker: str,
+    known_facts: dict[str, list[str]] | None = None,
+    goal_summaries: dict[str, str] | None = None,
 ) -> str:
     chat_completion = await _client.chat.completions.create(
         messages=[
@@ -126,7 +142,7 @@ async def get_conversation_response(
                 "content": SYSTEM_PROMPT
                 + "\n\n"
                 + _conversation_instructions(current_speaker)
-                + _format_known_facts(known_facts),
+                + _format_context(known_facts, goal_summaries),
             },
             {"role": "user", "content": f"Recent chat:\n{history}"},
         ],

@@ -25,7 +25,12 @@ from bot.chatter import (
     matches_conversation,
     advance_conversation,
 )
-from db.database import check_weekly_missed_goals, add_user_fact, get_facts_for_usernames
+from db.database import (
+    check_weekly_missed_goals,
+    add_user_fact,
+    get_facts_for_usernames,
+    get_weekly_summaries_for_usernames,
+)
 from persona.groq_client import get_chime_in_response, get_conversation_response, extract_fact
 
 async def _extract_and_store_fact(user_id, username, content):
@@ -104,9 +109,11 @@ class Client(discord.Client):
         is_mentioned = self.user in message.mentions
 
         if matches_conversation(message.channel.id, message, is_mentioned):
-            known_facts = get_facts_for_usernames(get_history_usernames(message.channel.id))
+            history_usernames = get_history_usernames(message.channel.id)
+            known_facts = get_facts_for_usernames(history_usernames)
+            goal_summaries = get_weekly_summaries_for_usernames(history_usernames)
             reply = await get_conversation_response(
-                get_history_text(message.channel.id), username, known_facts
+                get_history_text(message.channel.id), username, known_facts, goal_summaries
             )
             if reply:
                 sent = await message.channel.send(reply[:2000])
@@ -114,8 +121,12 @@ class Client(discord.Client):
                 advance_conversation(message.channel.id, sent.id)
 
         elif should_chime_in(message.channel.id):
-            known_facts = get_facts_for_usernames(get_history_usernames(message.channel.id))
-            reply = await get_chime_in_response(get_history_text(message.channel.id), known_facts)
+            history_usernames = get_history_usernames(message.channel.id)
+            known_facts = get_facts_for_usernames(history_usernames)
+            goal_summaries = get_weekly_summaries_for_usernames(history_usernames)
+            reply = await get_chime_in_response(
+                get_history_text(message.channel.id), known_facts, goal_summaries
+            )
             if reply:
                 mark_chimed(message.channel.id)
                 sent = await message.channel.send(reply[:2000])

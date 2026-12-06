@@ -10,6 +10,7 @@ from db.database import (
     get_user_facts,
     delete_user_facts_matching,
     delete_all_user_facts,
+    get_weekly_summaries_for_usernames,
 )
 from bot.utils import get_melbourne_now
 from persona.groq_client import get_ai_response
@@ -118,7 +119,9 @@ async def cmd_ai(message, prompt):
         await message.channel.send("Usage: `!ai <your message>`")
         return
     try:
-        reply = await get_ai_response(prompt)
+        username = message.author.name
+        goal_summaries = get_weekly_summaries_for_usernames([username])
+        reply = await get_ai_response(prompt, goal_summaries)
         await message.channel.send(reply[:2000])
     except Exception as e:
         print(f"Groq API error: {e}")
