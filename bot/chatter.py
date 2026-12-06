@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 HISTORY_SIZE = 8
 CHIME_CHANCE = 0.1
 COOLDOWN_SECONDS = 10 * 60
-AUTO_CHIME_CAP = 4
+AUTO_CHIME_CAP = 10
 
 _history = defaultdict(lambda: deque(maxlen=HISTORY_SIZE))
 _last_chime = {}
@@ -21,6 +21,10 @@ def record_message(channel_id, username, content):
 
 def get_history_text(channel_id):
     return "\n".join(_history[channel_id])
+
+
+def get_history_usernames(channel_id):
+    return {line.split(": ", 1)[0] for line in _history[channel_id]}
 
 
 def should_chime_in(channel_id):
